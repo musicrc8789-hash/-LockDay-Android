@@ -10,10 +10,19 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.view.accessibility.AccessibilityEvent
+import android.view.WindowManager
+import android.view.Gravity
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Button
+import android.view.View
 import java.util.Calendar
 
 class AppBlockAccessibilityService:AccessibilityService(){
  private var foregroundPackage:String?=null
+ private var reminderOverlay:View?=null
  private val handler=Handler(Looper.getMainLooper())
  private val reminderCheck=object:Runnable{override fun run(){
   foregroundPackage?.let{pkg->if(pkg!=packageName&&isSelected(pkg)){val left=remainingMillis(pkg);if(left<=0L)showBlock(pkg) else maybeNotify(pkg,left)}}
@@ -67,7 +76,7 @@ class AppBlockAccessibilityService:AccessibilityService(){
   val prefs=getSharedPreferences("reminders",0)
   val day=dayStart().toString()
   val rules=getSharedPreferences("rules",0)
-  val interval=rules.getInt("remind_$pkg",30).coerceIn(1,1440)
+  val interval=rules.getInt("remind_"+pkg,30).coerceIn(1,1440)
   val milestone=(used/(interval*60_000L)).toInt()
   val intervalKey="interval_"+day+"_"+pkg
   val previous=prefs.getInt(intervalKey,0)
@@ -75,15 +84,44 @@ class AppBlockAccessibilityService:AccessibilityService(){
   val finalWarning=left in 1..(5*60_000L)&&!prefs.getBoolean(finalKey,false)
   if(milestone<=previous&&!finalWarning)return
   val label=try{packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg,0)).toString()}catch(_:Exception){pkg}
-  val title=if(finalWarning)"$label: 5 minutes left" else "$label: usage reminder"
-  val message=if(finalWarning)"Your daily limit is almost over." else "You have used about "+(milestone*interval)+" minutes in this app."
-  val n=if(Build.VERSION.SDK_INT>=26)android.app.Notification.Builder(this,"lockday_reminders").setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(message).setAutoCancel(true).build() else{
-   @Suppress("DEPRECATION")
-   android.app.Notification.Builder(this).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(message).setAutoCancel(true).build()
-  }
-  (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(pkg.hashCode(),n)
+  val title=if(finalWarning)"$label: 5 minutes left" else "$label usage reminder"
+  val message=if(finalWarning)"Your daily limit is almost over." else "You've used about "+(milestone*interval)+" minutes. Take a short break."
+  showReminderOnScreen(title,message)
   if(milestone>previous)prefs.edit().putInt(intervalKey,milestone).apply()
   if(finalWarning)prefs.edit().putBoolean(finalKey,true).apply()
+ }
+ private fun showReminderOnScreen(title:String,message:String){
+  if(reminderOverlay!=null)return
+  val panel=LinearLayout(this).apply{
+   orientation=LinearLayout.VERTICAL
+   setPadding(22,20,22,18)
+   background=GradientDrawable().apply{setColor(Color.rgb(255,255,255));cornerRadius=28f;setStroke(2,Color.rgb(91,105,220))}
+   elevation=18f
+  }
+  panel.addView(TextView(this).apply{text="⏱  Strict Mode";textSize=17f;setTextColor(Color.rgb(83,103,220));setTypeface(null,1)})
+  panel.addView(TextView(this).apply{text=title;textSize=20f;setTextColor(Color.rgb(35,45,70));setTypeface(null,1);setPadding(0,12,0,6)})
+  panel.addView(TextView(this).apply{text=message;textSize=15f;setTextColor(Color.rgb(65,72,92))})
+  panel.addView(Button(this).apply{
+   text="Got it";isAllCaps=false;setTextColor(Color.WHITE)
+   background=GradientDrawable().apply{setColor(Color.rgb(83,103,220));cornerRadius=18f}
+   setOnClickListener{dismissReminderOverlay()}
+  },LinearLayout.LayoutParams(-1,-2).apply{topMargin=14})
+  val params=WindowManager.LayoutParams(
+   (resources.displayMetrics.widthPixels*0.88f).toInt(),
+   WindowManager.LayoutParams.WRAP_CONTENT,
+   WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+   WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+   android.graphics.PixelFormat.TRANSLUCENT
+  ).apply{gravity=Gravity.CENTER}
+  try{
+   (getSystemService(WINDOW_SERVICE) as WindowManager).addView(panel,params)
+   reminderOverlay=panel
+  }catch(_:Exception){reminderOverlay=null}
+ }
+ private fun dismissReminderOverlay(){
+  val view=reminderOverlay?:return
+  try{(getSystemService(WINDOW_SERVICE) as WindowManager).removeView(view)}catch(_:Exception){}
+  reminderOverlay=null
  }
  private fun createNotificationChannel(){if(Build.VERSION.SDK_INT>=26){val ch=NotificationChannel("lockday_reminders","Usage reminders",NotificationManager.IMPORTANCE_DEFAULT);(getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)}}
  private fun showBlock(pkg:String){performGlobalAction(GLOBAL_ACTION_HOME)}
@@ -97,5 +135,5 @@ class AppBlockAccessibilityService:AccessibilityService(){
   }
  }
  override fun onInterrupt(){foregroundPackage=null;handler.removeCallbacks(reminderCheck)}
- override fun onDestroy(){handler.removeCallbacks(reminderCheck);super.onDestroy()}
+ override fun onDestroy(){handler.removeCallbacks(reminderCheck);dismissReminderOverlay();super.onDestroy()}
 }

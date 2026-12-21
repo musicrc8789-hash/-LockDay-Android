@@ -96,13 +96,10 @@ class AppBlockAccessibilityService : AccessibilityService() {
     }
 
     private fun showBlock(pkg: String) {
-        try {
-            startActivity(Intent(this, BlockActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra(BlockActivity.EXTRA_PACKAGE, pkg))
-        } catch (_: Exception) {
-            performGlobalAction(GLOBAL_ACTION_HOME)
-        }
+        // No PIN or in-app override: send the user to Home whenever a limited
+        // app is opened after its daily allowance has been exhausted.
+        // The next launch attempt is checked again by this accessibility service.
+        performGlobalAction(GLOBAL_ACTION_HOME)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {

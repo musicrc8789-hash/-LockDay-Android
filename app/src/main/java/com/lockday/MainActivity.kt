@@ -23,7 +23,7 @@ class MainActivity : Activity() {
  private fun cardBg(c:Int)=GradientDrawable().apply{setColor(c);cornerRadius=20f}
  private fun draw(){
   val root=LinearLayout(this).apply{orientation=1;setPadding(18,18,18,12);setBackgroundColor(Color.rgb(245,247,255))}
-  val head=LinearLayout(this).apply{orientation=1;setPadding(20,20,20,20);background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(75,102,220,139,82,214)).apply{cornerRadius=26f}}
+  val head=LinearLayout(this).apply{orientation=1;setPadding(20,20,20,20);background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(Color.rgb(75,102,220),Color.rgb(139,82,214))).apply{cornerRadius=26f}}
   head.addView(TextView(this).apply{text="🔒  LockDay";textSize=28f;setTextColor(-1);setTypeface(null,1)})
   head.addView(TextView(this).apply{text="Your time. Your rules.";textSize=15f;setTextColor(-1);setPadding(0,6,0,0)})
   root.addView(head)

@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Build
 import android.os.Process
 import android.provider.Settings
 import android.view.ViewGroup
@@ -14,7 +15,13 @@ import android.widget.*
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("rules", Context.MODE_PRIVATE) }
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); draw() }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 2001)
+        }
+        draw()
+    }
     override fun onResume() { super.onResume(); if (findViewById<LinearLayout?>(9001) != null) draw() }
     private fun draw() {
         val root = LinearLayout(this).apply { orientation=1; setPadding(22,22,22,16) }

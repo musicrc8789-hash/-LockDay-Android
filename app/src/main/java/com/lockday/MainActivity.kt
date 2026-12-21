@@ -42,11 +42,16 @@ class MainActivity : Activity() {
    val check=CheckBox(this).apply{text=label;textSize=16f;setTextColor(ink);isChecked=prefs.getBoolean("on_$pkg",false);buttonTintList=android.content.res.ColorStateList.valueOf(blue)}
    val total=prefs.getInt("min_$pkg",60).coerceIn(1,1440)
    val h=field("Hours",(total/60).toString());val m=field("Minutes",(total%60).toString())
-   val fields=LinearLayout(this).apply{orientation=0;visibility=if(check.isChecked)View.VISIBLE else View.GONE;addView(h,LinearLayout.LayoutParams(0,48,1f));addView(Space(this@MainActivity),LinearLayout.LayoutParams(10,1));addView(m,LinearLayout.LayoutParams(0,48,1f))}
-   fun save(){val hh=h.text.toString().toIntOrNull()?:0;val mm=m.text.toString().toIntOrNull()?:0;prefs.edit().putBoolean("on_$pkg",check.isChecked).putInt("min_$pkg",(hh*60+mm).coerceIn(1,1440)).apply()}
+   val reminder=field("Remind every (min)",prefs.getInt("remind_$pkg",30).toString())
+   val fields=LinearLayout(this).apply{orientation=1;visibility=if(check.isChecked)View.VISIBLE else View.GONE
+    val limitRow=LinearLayout(this@MainActivity).apply{orientation=0;addView(h,LinearLayout.LayoutParams(0,48,1f));addView(Space(this@MainActivity),LinearLayout.LayoutParams(10,1));addView(m,LinearLayout.LayoutParams(0,48,1f))}
+    addView(TextView(this@MainActivity).apply{text="Daily limit (hours + minutes)";textSize=12f;setTextColor(ink)})
+    addView(limitRow);addView(TextView(this@MainActivity).apply{text="Usage reminder interval";textSize=12f;setTextColor(ink);setPadding(0,8,0,2)});addView(reminder)
+   }
+   fun save(){val hh=h.text.toString().toIntOrNull()?:0;val mm=m.text.toString().toIntOrNull()?:0;val interval=(reminder.text.toString().toIntOrNull()?:30).coerceIn(1,1440);prefs.edit().putBoolean("on_$pkg",check.isChecked).putInt("min_$pkg",(hh*60+mm).coerceIn(1,1440)).putInt("remind_$pkg",interval).apply()}
    check.setOnCheckedChangeListener{_,on->fields.visibility=if(on)View.VISIBLE else View.GONE;save()}
    val watcher=object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){};override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){save()};override fun afterTextChanged(e:android.text.Editable?){}}
-   h.addTextChangedListener(watcher);m.addTextChangedListener(watcher);c.addView(check);c.addView(fields)
+   h.addTextChangedListener(watcher);m.addTextChangedListener(watcher);reminder.addTextChangedListener(watcher);c.addView(check);c.addView(fields)
    items.addView(c,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=8})
   }
  }

@@ -30,15 +30,27 @@ class AppBlockAccessibilityService:AccessibilityService(){
  }
  private fun remainingMillis(pkg:String):Long{val limit=getSharedPreferences("rules",0).getInt("min_$pkg",60).coerceIn(1,1440)*60_000L;return(limit-usedMillis(pkg)).coerceAtLeast(0L)}
  private fun maybeNotify(pkg:String,left:Long){
-  if(left>5*60_000L)return
-  val day=Calendar.getInstance().get(Calendar.DAY_OF_YEAR).toString();val prefs=getSharedPreferences("reminders",0);val key="five_min_"+day+"_"+pkg
-  if(prefs.getBoolean(key,false))return
+  val used=usedMillis(pkg)
+  val prefs=getSharedPreferences("reminders",0)
+  val day=Calendar.getInstance().get(Calendar.DAY_OF_YEAR).toString()
+  val rules=getSharedPreferences("rules",0)
+  val interval=rules.getInt("remind_"+pkg,30).coerceIn(1,1440)
+  val milestone=(used/(interval*60_000L)).toInt()
+  val intervalKey="interval_"+day+"_"+pkg
+  val previous=prefs.getInt(intervalKey,0)
+  val finalKey="five_min_"+day+"_"+pkg
+  val finalWarning=left in 1..(5*60_000L) && !prefs.getBoolean(finalKey,false)
+  if(milestone<=previous && !finalWarning)return
   val label=try{packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg,0)).toString()}catch(_:Exception){pkg}
-  val n=if(Build.VERSION.SDK_INT>=26)android.app.Notification.Builder(this,"lockday_reminders").setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("$label: 5 minutes left").setContentText("Your daily limit is almost over.").setAutoCancel(true).build() else{
+  val title=if(finalWarning) "$label: 5 minutes left" else "$label: usage reminder"
+  val message=if(finalWarning) "Your daily limit is almost over." else "You have used about "+(milestone*interval)+" minutes in this app."
+  val n=if(Build.VERSION.SDK_INT>=26)android.app.Notification.Builder(this,"lockday_reminders").setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(message).setAutoCancel(true).build() else{
    @Suppress("DEPRECATION")
-   android.app.Notification.Builder(this).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("$label: 5 minutes left").setContentText("Your daily limit is almost over.").setAutoCancel(true).build()
+   android.app.Notification.Builder(this).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(message).setAutoCancel(true).build()
   }
-  (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(pkg.hashCode(),n);prefs.edit().putBoolean(key,true).apply()
+  (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(pkg.hashCode(),n)
+  if(milestone>previous)prefs.edit().putInt(intervalKey,milestone).apply()
+  if(finalWarning)prefs.edit().putBoolean(finalKey,true).apply()
  }
  private fun createNotificationChannel(){if(Build.VERSION.SDK_INT>=26){val ch=NotificationChannel("lockday_reminders","Usage reminders",NotificationManager.IMPORTANCE_DEFAULT);(getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)}}
  private fun showBlock(pkg:String){performGlobalAction(GLOBAL_ACTION_HOME)}

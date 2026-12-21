@@ -11,7 +11,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.view.accessibility.AccessibilityEvent
-import androidx.core.app.NotificationCompat
 import java.util.Calendar
 
 class AppBlockAccessibilityService : AccessibilityService() {
@@ -67,14 +66,23 @@ class AppBlockAccessibilityService : AccessibilityService() {
         val appLabel = try {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
         } catch (_: Exception) { pkg }
-        val notification = NotificationCompat.Builder(this, "lockday_reminders")
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("LockDay: $appLabel")
-            .setContentText("$mins minutes remaining today")
-            .setStyle(NotificationCompat.BigTextStyle().bigText("You've used about ${used / 60_000L} minutes in $appLabel. $mins minutes remain before it locks for today."))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
-            .build()
+        val notification = if (Build.VERSION.SDK_INT >= 26) {
+            android.app.Notification.Builder(this, "lockday_reminders")
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle("LockDay: $appLabel")
+                .setContentText("$mins minutes remaining today")
+                .setStyle(android.app.Notification.BigTextStyle().bigText("You've used about ${used / 60_000L} minutes in $appLabel. $mins minutes remain before it locks for today."))
+                .setAutoCancel(true)
+                .build()
+        } else {
+            @Suppress("DEPRECATION")
+            android.app.Notification.Builder(this)
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle("LockDay: $appLabel")
+                .setContentText("$mins minutes remaining today")
+                .setAutoCancel(true)
+                .build()
+        }
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         manager.notify(pkg.hashCode(), notification)
         prefs.edit().putLong(key, milestone).apply()

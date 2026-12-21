@@ -48,7 +48,7 @@ class MainActivity : Activity() {
     addView(TextView(this@MainActivity).apply{text="Daily limit (hours + minutes)";textSize=12f;setTextColor(ink)})
     addView(limitRow);addView(TextView(this@MainActivity).apply{text="Usage reminder interval";textSize=12f;setTextColor(ink);setPadding(0,8,0,2)});addView(reminder)
    }
-   fun save(){val hh=h.text.toString().toIntOrNull()?:0;val mm=m.text.toString().toIntOrNull()?:0;val interval=(reminder.text.toString().toIntOrNull()?:30).coerceIn(1,1440);prefs.edit().putBoolean("on_$pkg",check.isChecked).putInt("min_$pkg",(hh*60+mm).coerceIn(1,1440)).putInt("remind_$pkg",interval).apply()}
+   fun save(){val hh=h.text.toString().toIntOrNull()?:return;val mm=m.text.toString().toIntOrNull()?:return;val total=(hh*60+mm).coerceIn(1,1440);val interval=(reminder.text.toString().toIntOrNull()?:prefs.getInt("remind_$pkg",30)).coerceIn(1,1440);prefs.edit().putBoolean("on_$pkg",check.isChecked).putInt("min_$pkg",total).putInt("remind_$pkg",interval).apply()}
    check.setOnCheckedChangeListener{_,on->fields.visibility=if(on)View.VISIBLE else View.GONE;save()}
    val watcher=object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){};override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){save()};override fun afterTextChanged(e:android.text.Editable?){}}
    h.addTextChangedListener(watcher);m.addTextChangedListener(watcher);reminder.addTextChangedListener(watcher);c.addView(check);c.addView(fields)
